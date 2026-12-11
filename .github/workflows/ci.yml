@@ -1,0 +1,83 @@
+name: CI - IdentityMicroservice
+
+on:
+  push:
+    branches: [ main, develop, 'feature/**' ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    # MongoDB kører som en container ved siden af pipelinen.
+    # Identity skal bruge den, fordi den opretter roller og admin, når den starter.
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+
+    env:
+      # Overskriver appsettings.json via miljøvariabler (__ = kolon i .NET config)
+      MongoDbSettings__ConnectionString: mongodb://localhost:27017/FitLifeIdentity
+
+    steps:
+      - name: 1. Hent koden fra GitHub
+        uses: actions/checkout@v4
+
+      - name: Installer .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Gendan NuGet-pakker
+        run: dotnet restore
+
+      - name: 2. Byg projektet
+        run: dotnet build --no-restore --configuration Release
+
+      - name: 3. Kør unit tests (med kodedækning)
+        run: >
+          dotnet test --no-build --configuration Release
+          --collect:"XPlat Code Coverage"
+          --results-directory ./TestResults
+          --logger "console;verbosity=normal"
+
+      - name: Lav dækningsrapport
+        run: |
+          dotnet tool install -g dotnet-reportgenerator-globaltool
+          reportgenerator -reports:"./TestResults/**/coverage.cobertura.xml" -targetdir:"./CoverageReport" -reporttypes:"Html;MarkdownSummaryGithub"
+          cat ./CoverageReport/SummaryGithub.md >> $GITHUB_STEP_SUMMARY
+
+      - name: Upload dækningsrapport
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: ./CoverageReport
+
+      - name: 4. Start Identity microservice
+        run: |
+          dotnet run --project IdentityMicroservice --configuration Release --no-build --urls http://localhost:5000 > service.log 2>&1 &
+          # Vent til servicen svarer (max ca. 60 sek.)
+          for i in {1..30}; do
+            curl -s http://localhost:5000/ > /dev/null && echo "Servicen kører" && exit 0
+            sleep 2
+          done
+          echo "Servicen startede ikke" && exit 1
+
+      - name: Installer Newman
+        run: npm install -g newman
+
+      - name: 5. Kør integration- og API-tests (Newman)
+        # Springes over indtil Postman-collectionen er lagt i repoet
+        if: hashFiles('tests/postman/Identity.postman_collection.json') != ''
+        run: >
+          newman run tests/postman/Identity.postman_collection.json
+          --env-var "baseUrl=http://localhost:5000"
+
+      # 6. Fejler et trin ovenfor, markeres pipelinen automatisk som fejlet (rødt kryds)
+      - name: Vis service-log ved fejl
+        if: failure()
+        run: cat service.log || true
