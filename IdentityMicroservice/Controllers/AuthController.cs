@@ -2,9 +2,7 @@ using IdentityMicroservice.DTOs;
 using IdentityMicroservice.Models;
 using IdentityMicroservice.Services;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using MongoDB.Bson;
 
 namespace IdentityMicroservice.Controllers;
 
@@ -12,124 +10,63 @@ namespace IdentityMicroservice.Controllers;
 [Route("auth")]
 public class AuthController : ControllerBase
 {
-    private readonly UserManager<ApplicationUser> _userManager;
-    private readonly ITokenService _tokenService;
+    private readonly IAuthService _authService;
 
-    public AuthController(UserManager<ApplicationUser> userManager, ITokenService tokenService)
+    public AuthController(IAuthService authService)
     {
-        _userManager = userManager;
-        _tokenService = tokenService;
+        _authService = authService;
     }
 
-    // POST auth/register: alle kan registrere sig og bliver automatisk Member med status Aktivt
+    // POST auth/register
     [HttpPost("register")]
     [AllowAnonymous]
     public async Task<ActionResult<AuthResponseDto>> Register(RegisterDto dto)
     {
-        var existing = await _userManager.FindByEmailAsync(dto.Email);
-        if (existing is not null)
-        {
-            return existing.Status == UserStatus.Afmeldt
-                ? Conflict("Brugeren er afmeldt. Kontakt en administrator for at blive aktiveret igen")
-                : Conflict("Der findes allerede en bruger med den email");
-        }
-
-        var user = new ApplicationUser
-        {
-            UserName = dto.Email,
-            Email = dto.Email,
-            FullName = dto.FullName.Trim(),
-            Status = UserStatus.Aktivt,
-            StatusChangedAt = DateTime.UtcNow
-        };
-
-        var result = await _userManager.CreateAsync(user, dto.Password);
-        if (!result.Succeeded)
-            return BadRequest(result.Errors.Select(e => e.Description));
-
-        await _userManager.AddToRoleAsync(user, Roles.Member);
-
-        var roles = await _userManager.GetRolesAsync(user);
-        return Ok(_tokenService.CreateToken(user, roles));
+        var resultat = await _authService.RegisterAsync(dto);
+        return resultat.Succeeded ? Ok(resultat.Response) : TilFejlSvar(resultat);
     }
 
-    // POST auth/login: returnerer et JWT-token
+    // POST auth/login
     [HttpPost("login")]
     [AllowAnonymous]
     public async Task<ActionResult<AuthResponseDto>> Login(LoginDto dto)
     {
-        var user = await _userManager.FindByEmailAsync(dto.Email);
-
-        // Afmeldte brugere kan ikke logge ind. Samme besked som ved forkert adgangskode
-        if (user is null || user.Status == UserStatus.Afmeldt
-            || !await _userManager.CheckPasswordAsync(user, dto.Password))
-            return Unauthorized("Forkert email eller adgangskode");
-
-        var roles = await _userManager.GetRolesAsync(user);
-        return Ok(_tokenService.CreateToken(user, roles));
+        var resultat = await _authService.LoginAsync(dto);
+        return resultat.Succeeded ? Ok(resultat.Response) : TilFejlSvar(resultat);
     }
 
-    // POST auth/users: kun Admin kan oprette Trainers og Admins
+    // POST auth/users: kun Admin
     [HttpPost("users")]
     [Authorize(Roles = Roles.Admin)]
     public async Task<IActionResult> CreateUser(CreateUserDto dto)
     {
-        if (dto.Role != Roles.Trainer && dto.Role != Roles.Admin)
-            return BadRequest("Rollen skal være Trainer eller Admin");
-
-        if (await _userManager.FindByEmailAsync(dto.Email) is not null)
-            return Conflict("Der findes allerede en bruger med den email");
-
-        var user = new ApplicationUser
-        {
-            UserName = dto.Email,
-            Email = dto.Email,
-            FullName = dto.FullName.Trim(),
-            Status = UserStatus.Aktivt,
-            StatusChangedAt = DateTime.UtcNow
-        };
-
-        var result = await _userManager.CreateAsync(user, dto.Password);
-        if (!result.Succeeded)
-            return BadRequest(result.Errors.Select(e => e.Description));
-
-        await _userManager.AddToRoleAsync(user, dto.Role);
-
-        return StatusCode(201, new { id = user.Id.ToString(), user.Email, user.FullName, role = dto.Role });
+        var resultat = await _authService.CreateUserAsync(dto);
+        return resultat.Succeeded
+            ? StatusCode(201, new { id = resultat.UserId, dto.Email, dto.FullName, role = dto.Role })
+            : TilFejlSvar(resultat);
     }
 
-    // PUT auth/users/{id}/status: kun Admin kan ændre en brugers status
+    // PUT auth/users/{id}/status: kun Admin
     [HttpPut("users/{id}/status")]
     [Authorize(Roles = Roles.Admin)]
     public async Task<IActionResult> UpdateStatus(string id, UpdateStatusDto dto)
     {
-        // en Admin må ikke ændre sin egen status, ellers kan systemet ende uden aktiv Admin
-        if (id == User.FindFirst("sub")?.Value)
-            return BadRequest("Du kan ikke ændre din egen status");
-
-        var user = await FindUserAsync(id);
-        if (user is null)
-            return NotFound("Brugeren findes ikke");
-
-        if (user.Status == dto.Status)
-            return Conflict($"Brugeren har allerede status {dto.Status}");
-
-        user.Status = dto.Status;
-        user.StatusChangedAt = DateTime.UtcNow;
-
-        var result = await _userManager.UpdateAsync(user);
-        if (!result.Succeeded)
-            return BadRequest(result.Errors.Select(e => e.Description));
-
-        return NoContent();
+        var currentUserId = User.FindFirst("sub")?.Value;
+        var resultat = await _authService.UpdateStatusAsync(id, dto.Status, currentUserId);
+        return resultat.Succeeded ? NoContent() : TilFejlSvar(resultat);
     }
 
-    // et id der ikke er et gyldigt MongoDB-id kan ikke findes
-    private async Task<ApplicationUser?> FindUserAsync(string id)
+    // Oversæt servicens resultat til den rigtige HTTP-statuskode
+    private ActionResult TilFejlSvar(AuthResult resultat) => resultat.Status switch
     {
-        if (!ObjectId.TryParse(id, out _))
-            return null;
-
-        return await _userManager.FindByIdAsync(id);
-    }
+        AuthStatus.EmailFindesAllerede or AuthStatus.BrugerAfmeldt or AuthStatus.SammeStatus
+            => Conflict(resultat.Errors),
+        AuthStatus.ForkertLogin
+            => Unauthorized(resultat.Errors),
+        AuthStatus.BrugerFindesIkke
+            => NotFound(resultat.Errors),
+        AuthStatus.UgyldigInput or AuthStatus.UgyldigRolle or AuthStatus.KanIkkeAendreEgenStatus
+            => BadRequest(resultat.Errors),
+        _ => StatusCode(500)
+    };
 }

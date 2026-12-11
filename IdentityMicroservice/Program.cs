@@ -57,6 +57,7 @@ builder.Services.AddControllers()
 
 // Egne services 
 builder.Services.AddScoped<ITokenService, TokenService>();
+builder.Services.AddScoped<IAuthService, AuthService>();
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
