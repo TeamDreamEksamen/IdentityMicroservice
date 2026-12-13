@@ -35,7 +35,7 @@ public class AuthController : ControllerBase
         return resultat.Succeeded ? Ok(resultat.Response) : TilFejlSvar(resultat);
     }
 
-    // POST auth/users: kun Admin
+    // POST auth/users: kun Admin kan oprette Trainers og Admins
     [HttpPost("users")]
     [Authorize(Roles = Roles.Admin)]
     public async Task<IActionResult> CreateUser(CreateUserDto dto)
@@ -46,27 +46,26 @@ public class AuthController : ControllerBase
             : TilFejlSvar(resultat);
     }
 
-    // PUT auth/users/{id}/status: kun Admin
-    [HttpPut("users/{id}/status")]
-    [Authorize(Roles = Roles.Admin)]
-    public async Task<IActionResult> UpdateStatus(string id, UpdateStatusDto dto)
+    // GET auth/me: viser hvad der står i tokenet. Kræver blot et gyldigt token
+    // (svarer til TestController i læringsguide M10.03)
+    [HttpGet("me")]
+    [Authorize]
+    public IActionResult Me()
     {
-        var currentUserId = User.FindFirst("sub")?.Value;
-        var resultat = await _authService.UpdateStatusAsync(id, dto.Status, currentUserId);
-        return resultat.Succeeded ? NoContent() : TilFejlSvar(resultat);
+        return Ok(new
+        {
+            id = User.FindFirst("sub")?.Value,
+            name = User.FindFirst("name")?.Value,
+            roles = User.FindAll("role").Select(c => c.Value)
+        });
     }
 
     // Oversæt servicens resultat til den rigtige HTTP-statuskode
     private ActionResult TilFejlSvar(AuthResult resultat) => resultat.Status switch
     {
-        AuthStatus.EmailFindesAllerede or AuthStatus.BrugerAfmeldt or AuthStatus.SammeStatus
-            => Conflict(resultat.Errors),
-        AuthStatus.ForkertLogin
-            => Unauthorized(resultat.Errors),
-        AuthStatus.BrugerFindesIkke
-            => NotFound(resultat.Errors),
-        AuthStatus.UgyldigInput or AuthStatus.UgyldigRolle or AuthStatus.KanIkkeAendreEgenStatus
-            => BadRequest(resultat.Errors),
+        AuthStatus.EmailFindesAllerede => Conflict(resultat.Errors),
+        AuthStatus.ForkertLogin => Unauthorized(resultat.Errors),
+        AuthStatus.UgyldigInput or AuthStatus.UgyldigRolle => BadRequest(resultat.Errors),
         _ => StatusCode(500)
     };
 }

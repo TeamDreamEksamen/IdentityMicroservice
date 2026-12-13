@@ -7,13 +7,9 @@ public enum AuthStatus
 {
     Ok,
     EmailFindesAllerede,
-    BrugerAfmeldt,
     UgyldigInput,
     ForkertLogin,
-    UgyldigRolle,
-    BrugerFindesIkke,
-    KanIkkeAendreEgenStatus,
-    SammeStatus
+    UgyldigRolle
 }
 
 public class AuthResult
@@ -24,7 +20,6 @@ public class AuthResult
     public string? UserId { get; private init; }              // id på en ny bruger
     public bool Succeeded => Status == AuthStatus.Ok;
 
-    public static AuthResult Ok() => new() { Status = AuthStatus.Ok };
     public static AuthResult MedToken(AuthResponseDto response) => new() { Status = AuthStatus.Ok, Response = response };
     public static AuthResult Oprettet(string userId) => new() { Status = AuthStatus.Ok, UserId = userId };
     public static AuthResult Fejl(AuthStatus status, string besked) => new() { Status = status, Errors = new() { besked } };

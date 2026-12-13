@@ -1,4 +1,3 @@
-using AspNetCore.Identity.Mongo.Model;
 using IdentityMicroservice.Models;
 using Microsoft.AspNetCore.Identity;
 
@@ -9,14 +8,14 @@ public static class DataSeeder
     public static async Task SeedAsync(IServiceProvider services, IConfiguration configuration)
     {
         using var scope = services.CreateScope();
-        var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<MongoRole>>();
+        var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<ApplicationRole>>();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
 
         // 1. Opret rollerne Member, Trainer og Admin, hvis de ikke findes
         foreach (var role in Roles.All)
         {
             if (!await roleManager.RoleExistsAsync(role))
-                await roleManager.CreateAsync(new MongoRole(role));
+                await roleManager.CreateAsync(new ApplicationRole(role));
         }
 
         // 2. Opret den første Admin, hvis den ikke findes

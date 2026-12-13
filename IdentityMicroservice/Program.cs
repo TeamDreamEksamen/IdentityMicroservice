@@ -1,17 +1,21 @@
 using System.Text;
 using AspNetCore.Identity.Mongo;
-using AspNetCore.Identity.Mongo.Model;
 using IdentityMicroservice.Configuration;
 using IdentityMicroservice.Models;
 using IdentityMicroservice.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
-using System.Text.Json.Serialization;
+using MongoDB.Bson;
+using MongoDB.Bson.Serialization;
+using MongoDB.Bson.Serialization.Serializers;
+
+// Gem Guid'er i MongoDB i standardformatet, så de ser ens ud i alle services
+BsonSerializer.TryRegisterSerializer(new GuidSerializer(GuidRepresentation.Standard));
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Identity med MongoDB 
-builder.Services.AddIdentityMongoDbProvider<ApplicationUser, MongoRole>(identity =>
+// ---------- Identity med MongoDB (brugere og roller har Guid som id) ----------
+builder.Services.AddIdentityMongoDbProvider<ApplicationUser, ApplicationRole, Guid>(identity =>
 {
     identity.User.RequireUniqueEmail = true;   // to brugere kan ikke have samme email
     identity.Password.RequiredLength = 6;
@@ -21,10 +25,15 @@ builder.Services.AddIdentityMongoDbProvider<ApplicationUser, MongoRole>(identity
         ?? throw new InvalidOperationException("MongoDbSettings:ConnectionString mangler");
 });
 
-// JWT 
+// ---------- JWT ----------
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("JwtSettings"));
 var jwtSettings = builder.Configuration.GetSection("JwtSettings").Get<JwtSettings>()
     ?? throw new InvalidOperationException("JwtSettings mangler");
+
+// Nøglen må ikke stå i koden. Den skal komme fra user-secrets eller en miljøvariabel
+if (string.IsNullOrWhiteSpace(jwtSettings.Key) || jwtSettings.Key.Length < 32)
+    throw new InvalidOperationException(
+        "JwtSettings:Key mangler eller er under 32 tegn. Sæt miljøvariablen JwtSettings__Key");
 
 builder.Services.AddAuthentication(options =>
 {
@@ -51,11 +60,9 @@ builder.Services.AddAuthentication(options =>
     };
 });
 
-builder.Services.AddControllers()
-    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
-    
+builder.Services.AddAuthorization();
 
-// Egne services 
+// ---------- Egne services ----------
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 
