@@ -17,7 +17,7 @@ jobs:
         image: mongo:7
         ports:
           - 27017:27017
-          rabbitmq:
+      rabbitmq:
         image: rabbitmq:management
         ports:
           - 5672:5672
