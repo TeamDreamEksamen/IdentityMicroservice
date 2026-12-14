@@ -23,7 +23,7 @@ jobs:
       MongoDbSettings__ConnectionString: mongodb://localhost:27017/FitLifeIdentity
       
       #github secrets
-      JetSettings__Key: ${{ secrets.JWT_KEY }}
+      JwtSettings__Key: ${{ secrets.JWT_KEY }}
       SeedAdmin__Password: ${{ secrets.SEED_ADMIN_PASSWORD }}
       
       #.NET miljø
