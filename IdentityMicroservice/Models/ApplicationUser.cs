@@ -12,6 +12,8 @@ public class ApplicationUser : MongoUser<Guid>
     {
         Id = Guid.NewGuid();
     }
+    
+    public Guid? MedlemId { get; set; }
 
     public string FullName { get; set; } = string.Empty;
 }

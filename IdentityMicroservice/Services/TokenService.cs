@@ -32,6 +32,13 @@ public class TokenService : ITokenService
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())  // unikt id for selve tokenet
         };
 
+        //MedlemId tilføjes kun, hvis brugeren har et
+        if (user.MedlemId.HasValue)
+        {
+            claims.Add(new Claim(
+                "MedlemId", user.MedlemId.Value.ToString()));
+        }
+        
         // Én "role"-claim pr. rolle brugeren har
         claims.AddRange(roles.Select(role => new Claim("role", role)));
 
@@ -52,6 +59,7 @@ public class TokenService : ITokenService
             Token = new JwtSecurityTokenHandler().WriteToken(token),
             ExpiresAt = expiresAt,
             UserId = user.Id.ToString(),
+            MedlemId = user.MedlemId,
             FullName = user.FullName,
             Roles = roles.ToList()
         };
