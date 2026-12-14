@@ -6,7 +6,7 @@ COPY IdentityMicroservice.csproj ./
 
 RUN dotnet restore
 
-COPY ..
+COPY . .
 
 RUN dotnet publish IdentityMicroservice.csproj \
 -c Release \
