@@ -237,17 +237,48 @@
     },
     {
       "name": "6. Hvem er jeg",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Har rollen Member\", () => {",
+              "    pm.expect(pm.response.json().roles).to.include(\"Member\");",
+              "});"
+            ]
+          }
+        }
+      ],
       "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{memberToken}}",
+              "type": "string"
+            }
+          ]
+        },
         "method": "GET",
         "header": [],
         "url": {
-          "raw": ""
+          "raw": "{{baseUrl}}/auth/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "me"
+          ]
         }
       },
       "response": []
     },
     {
-      "name": "New Request",
+      "name": "7. Uden token",
       "event": [
         {
           "listen": "test",
