@@ -23,20 +23,26 @@ public class TokenService : ITokenService
         var now = DateTime.UtcNow;
         var expiresAt = now.AddMinutes(_settings.ExpiryMinutes);
 
-        // claims: oplysningerne der står inde i tokenet
+        // Claims: oplysningerne der står inde i tokenet
         var claims = new List<Claim>
         {
-            new(JwtRegisteredClaimNames.Sub, user.Id.ToString()),        // brugerens id
+            new(JwtRegisteredClaimNames.Sub, user.Id.ToString()),        // brugerens id (Guid) = MedlemsID i de andre services
             new("name", user.FullName),                                   // brugerens navn
-            new("status", user.Status.ToString()),                        // Aktivt, SatPaaPause eller Afmeldt
             new(JwtRegisteredClaimNames.Email, user.Email ?? string.Empty),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())  // unikt id for selve tokenet
         };
 
-        // "role"-claim pr. rolle brugeren har
+        //MedlemId tilføjes kun, hvis brugeren har et
+        if (user.MedlemId.HasValue)
+        {
+            claims.Add(new Claim(
+                "MedlemId", user.MedlemId.Value.ToString()));
+        }
+        
+        // Én "role"-claim pr. rolle brugeren har
         claims.AddRange(roles.Select(role => new Claim("role", role)));
 
-        // hemmelige nøgle
+        // Signér tokenet med den hemmelige nøgle
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_settings.Key));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
@@ -53,9 +59,9 @@ public class TokenService : ITokenService
             Token = new JwtSecurityTokenHandler().WriteToken(token),
             ExpiresAt = expiresAt,
             UserId = user.Id.ToString(),
+            MedlemId = user.MedlemId,
             FullName = user.FullName,
-            Roles = roles.ToList(),
-            Status = user.Status.ToString()
+            Roles = roles.ToList()
         };
     }
 }

@@ -2,7 +2,6 @@ using IdentityMicroservice.DTOs;
 using IdentityMicroservice.Models;
 using IdentityMicroservice.Services;
 using Microsoft.AspNetCore.Identity;
-using MongoDB.Bson;
 using Moq;
 using NUnit.Framework;
 
@@ -52,23 +51,19 @@ public class AuthServiceTests
     }
 
     [Test]
-    public async Task Login_AfmeldtBruger_Afvises()
+    public async Task Login_ForkertAdgangskode_Afvises()
     {
-        // Arrange: brugeren findes, men er afmeldt
-        var bruger = new ApplicationUser
-        {
-            Id = ObjectId.GenerateNewId(),
-            Email = "medlem@fitlife.dk",
-            Status = UserStatus.Afmeldt
-        };
+        // Arrange: brugeren findes, men adgangskoden er forkert
+        var bruger = new ApplicationUser { Email = "medlem@fitlife.dk", FullName = "Test Medlem" };
         _userManager.Setup(u => u.FindByEmailAsync("medlem@fitlife.dk")).ReturnsAsync(bruger);
+        _userManager.Setup(u => u.CheckPasswordAsync(bruger, It.IsAny<string>())).ReturnsAsync(false);
 
         // Act
-        var resultat = await _service.LoginAsync(new LoginDto { Email = "medlem@fitlife.dk", Password = "Test123!" });
+        var resultat = await _service.LoginAsync(new LoginDto { Email = "medlem@fitlife.dk", Password = "Forkert123!" });
 
-        // Assert: afvist, og adgangskoden bliver slet ikke tjekket
+        // Assert: afvist, og der bliver ikke lavet noget token
         Assert.That(resultat.Status, Is.EqualTo(AuthStatus.ForkertLogin));
-        _userManager.Verify(u => u.CheckPasswordAsync(It.IsAny<ApplicationUser>(), It.IsAny<string>()), Times.Never);
+        _tokenService.Verify(t => t.CreateToken(It.IsAny<ApplicationUser>(), It.IsAny<IList<string>>()), Times.Never);
     }
 
     [Test]

@@ -1,16 +1,19 @@
 using AspNetCore.Identity.Mongo.Model;
-using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 
 namespace IdentityMicroservice.Models;
 
+// Brugeren har et Guid som id, så det kan bruges direkte som
+// MedlemsID i Medlemskab og Progression, og som MedlemsId/TrænerId i Hold.
 [BsonIgnoreExtraElements]   // ignorér gamle felter på brugere der allerede ligger i databasen
-public class ApplicationUser : MongoUser
+public class ApplicationUser : MongoUser<Guid>
 {
+    public ApplicationUser()
+    {
+        Id = Guid.NewGuid();
+    }
+    
+    public Guid? MedlemId { get; set; }
+
     public string FullName { get; set; } = string.Empty;
-
-    [BsonRepresentation(BsonType.String)]   // gem som "SatPaaPause" i MongoDB i stedet for et tal
-    public UserStatus Status { get; set; } = UserStatus.Aktivt;
-
-    public DateTime? StatusChangedAt { get; set; }
 }

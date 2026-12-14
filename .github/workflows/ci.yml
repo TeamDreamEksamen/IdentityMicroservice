@@ -22,6 +22,13 @@ jobs:
       # Overskriver appsettings.json via miljøvariabler (__ = kolon i .NET config)
       MongoDbSettings__ConnectionString: mongodb://localhost:27017/FitLifeIdentity
 
+      # GitHub secrets
+      JwtSettings__Key: ${{ secrets.JWT_KEY }}
+      SeedAdmin__Password: ${{ secrets.SEED_ADMIN_PASSWORD }}
+
+      # .NET-miljø
+      ASPNETCORE_ENVIRONMENT: Development
+
     steps:
       - name: 1. Hent koden fra GitHub
         uses: actions/checkout@v4
@@ -60,24 +67,36 @@ jobs:
       - name: 4. Start Identity microservice
         run: |
           dotnet run --project IdentityMicroservice --configuration Release --no-build --urls http://localhost:5000 > service.log 2>&1 &
-          # Vent til servicen svarer (max ca. 60 sek.)
+          SERVICE_PID=$!
+
           for i in {1..30}; do
-            curl -s http://localhost:5000/ > /dev/null && echo "Servicen kører" && exit 0
+            if curl -s -o /dev/null http://localhost:5000/; then
+              echo "IdentityMicroservice svarer på port 5000"
+              exit 0
+            fi
+
+            if ! kill -0 $SERVICE_PID 2>/dev/null; then
+              echo "IdentityMicroservice er stoppet"
+              cat service.log
+              exit 1
+            fi
+
             sleep 2
           done
-          echo "Servicen startede ikke" && exit 1
+
+          echo "IdentityMicroservice startede ikke inden for 60 sekunder"
+          cat service.log
+          exit 1
 
       - name: Installer Newman
         run: npm install -g newman
 
       - name: 5. Kør integration- og API-tests (Newman)
-        # Springes over indtil Postman-collectionen er lagt i repoet
-        if: hashFiles('tests/postman/Identity.postman_collection.json') != ''
         run: >
           newman run tests/postman/Identity.postman_collection.json
           --env-var "baseUrl=http://localhost:5000"
 
-      # 6. Fejler et trin ovenfor, markeres pipelinen automatisk som fejlet (rødt kryds)
+      # Fejler et trin ovenfor, markeres pipelinen automatisk som fejlet (rødt kryds)
       - name: Vis service-log ved fejl
         if: failure()
         run: cat service.log || true

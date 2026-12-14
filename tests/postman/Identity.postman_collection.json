@@ -236,14 +236,26 @@
       "response": []
     },
     {
-      "name": "6. Sæt medlem på pause",
+      "name": "6. Hvem er jeg",
       "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              ""
+            ]
+          }
+        },
         {
           "listen": "test",
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"Admin kan sætte medlem på pause: 204\", () => pm.response.to.have.status(204));"
+              "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Har rollen Member\", () => {",
+              "    pm.expect(pm.response.json().roles).to.include(\"Member\");",
+              "});"
             ]
           }
         }
@@ -254,120 +266,50 @@
           "bearer": [
             {
               "key": "token",
-              "value": "{{adminToken}}",
+              "value": "{{memberToken}}",
               "type": "string"
             }
           ]
         },
-        "method": "PUT",
+        "method": "GET",
         "header": [],
-        "body": {
-          "mode": "raw",
-          "raw": "{ \"status\": \"SatPaaPause\" }",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        },
         "url": {
-          "raw": "{{baseUrl}}/auth/users/{{memberId}}/status",
+          "raw": "{{baseUrl}}/auth/me",
           "host": [
             "{{baseUrl}}"
           ],
           "path": [
             "auth",
-            "users",
-            "{{memberId}}",
-            "status"
+            "me"
           ]
         }
       },
       "response": []
     },
     {
-      "name": "7. Afmeld medlem",
+      "name": "7. Uden token",
       "event": [
         {
           "listen": "test",
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"Admin kan afmelde medlem: 204\", () => pm.response.to.have.status(204));"
+              "pm.test(\"401 uden token\", () => pm.response.to.have.status(401));"
             ]
           }
         }
       ],
       "request": {
-        "auth": {
-          "type": "bearer",
-          "bearer": [
-            {
-              "key": "token",
-              "value": "{{adminToken}}",
-              "type": "string"
-            }
-          ]
-        },
-        "method": "PUT",
+        "method": "GET",
         "header": [],
-        "body": {
-          "mode": "raw",
-          "raw": "{ \"status\": \"Afmeldt\" }",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        },
         "url": {
-          "raw": "{{baseUrl}}/auth/users/{{memberId}}/status",
+          "raw": "{{baseUrl}}/auth/me",
           "host": [
             "{{baseUrl}}"
           ],
           "path": [
             "auth",
-            "users",
-            "{{memberId}}",
-            "status"
-          ]
-        }
-      },
-      "response": []
-    },
-    {
-      "name": "8. Afmeld medlem logger ind",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"Afmeldt bruger kan ikke logge ind: 401\", () => pm.response.to.have.status(401));"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"email\": \"{{memberEmail}}\",\n  \"password\": \"Test123!\"\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        },
-        "url": {
-          "raw": "{{baseUrl}}/auth/login",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "auth",
-            "login"
+            "me"
           ]
         }
       },

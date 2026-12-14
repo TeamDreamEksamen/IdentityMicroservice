@@ -5,7 +5,6 @@ using IdentityMicroservice.Models;
 using IdentityMicroservice.Services;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
-using MongoDB.Bson;
 using NUnit.Framework;
 
 namespace IdentityMicroservice.Tests.Services;
@@ -30,27 +29,25 @@ public class TokenServiceTests
         _tokenService = new TokenService(Options.Create(settings));
         _user = new ApplicationUser
         {
-            Id = ObjectId.GenerateNewId(),
             FullName = "Test Medlem",
             Email = "medlem@fitlife.dk",
-            UserName = "medlem@fitlife.dk",
-            Status = UserStatus.Aktivt
+            UserName = "medlem@fitlife.dk"
         };
     }
 
     [Test]
-    public void CreateToken_IndeholderIdNavnStatusOgRolle()
+    public void CreateToken_IndeholderGuidIdNavnOgRolle()
     {
         // Act
         var resultat = _tokenService.CreateToken(_user, new List<string> { Roles.Member });
         var token = new JwtSecurityTokenHandler().ReadJwtToken(resultat.Token);
 
-        // Assert
+        // Assert: sub er et Guid, så de andre services kan bruge det som MedlemsID
         Assert.Multiple(() =>
         {
             Assert.That(token.Subject, Is.EqualTo(_user.Id.ToString()));
+            Assert.That(Guid.TryParse(token.Subject, out _), Is.True);
             Assert.That(token.Claims.First(c => c.Type == "name").Value, Is.EqualTo("Test Medlem"));
-            Assert.That(token.Claims.First(c => c.Type == "status").Value, Is.EqualTo("Aktivt"));
             Assert.That(token.Claims.First(c => c.Type == "role").Value, Is.EqualTo(Roles.Member));
         });
     }
