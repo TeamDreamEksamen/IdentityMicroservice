@@ -1,5 +1,6 @@
 using IdentityMicroservice.DTOs;
 using IdentityMicroservice.Models;
+using IdentityMicroservice.RabbitMQ.Producer;
 using IdentityMicroservice.Services;
 using Microsoft.AspNetCore.Identity;
 using Moq;
@@ -13,6 +14,7 @@ public class AuthServiceTests
     private Mock<UserManager<ApplicationUser>> _userManager = null!;
     private Mock<ITokenService> _tokenService = null!;
     private AuthService _service = null!;
+    private Mock<IProducer> _producer;
 
     [SetUp]
     public void SetUp()
@@ -27,7 +29,7 @@ public class AuthServiceTests
             .Setup(t => t.CreateToken(It.IsAny<ApplicationUser>(), It.IsAny<IList<string>>()))
             .Returns(new AuthResponseDto { Token = "test-token" });
 
-        _service = new AuthService(_userManager.Object, _tokenService.Object);
+        _service = new AuthService(_userManager.Object, _tokenService.Object, _producer.Object);
     }
 
     [Test]

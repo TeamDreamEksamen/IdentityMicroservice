@@ -1,5 +1,7 @@
 using IdentityMicroservice.DTOs;
 using IdentityMicroservice.Models;
+using IdentityMicroservice.RabbitMQ.Events;
+using IdentityMicroservice.RabbitMQ.Producer;
 using Microsoft.AspNetCore.Identity;
 
 namespace IdentityMicroservice.Services;
@@ -10,11 +12,14 @@ public class AuthService : IAuthService
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly ITokenService _tokenService;
+    private readonly IProducer _producer;
 
-    public AuthService(UserManager<ApplicationUser> userManager, ITokenService tokenService)
+
+    public AuthService(UserManager<ApplicationUser> userManager, ITokenService tokenService,  IProducer producer)
     {
         _userManager = userManager;
         _tokenService = tokenService;
+        _producer = producer;
     }
 
     // Alle kan registrere sig og bliver automatisk Member
@@ -41,6 +46,13 @@ public class AuthService : IAuthService
 
         var roles = await _userManager.GetRolesAsync(user);
 
+        await _producer.PublishAsync(new Oprettet
+        {
+            Id = user.Id,
+            MedlemsId = user.MedlemId.Value,
+            FullName = user.FullName,
+        }, "identity-events", "identity.oprettet");
+        
         return AuthResult.MedToken(
             _tokenService.CreateToken(user, roles));
     }

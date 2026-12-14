@@ -2,17 +2,45 @@ using System.Text;
 using AspNetCore.Identity.Mongo;
 using IdentityMicroservice.Configuration;
 using IdentityMicroservice.Models;
+using IdentityMicroservice.RabbitMQ.Producer;
 using IdentityMicroservice.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using MongoDB.Bson.Serialization.Serializers;
+using RabbitMQ.AMQP.Client;
+using RabbitMQ.AMQP.Client.Impl;
 
 // Gem Guid'er i MongoDB i standardformatet, så de ser ens ud i alle services
 BsonSerializer.TryRegisterSerializer(new GuidSerializer(GuidRepresentation.Standard));
 
 var builder = WebApplication.CreateBuilder(args);
+
+// ---------- Opretter forbindelse til RabbitMQ ----------
+ConnectionSettings settings = ConnectionSettingsBuilder.Create()
+    .Uri(new Uri(builder.Configuration["RabbitMQ:BrokerUri"]))
+    .ContainerId("tutorial-send")
+    .Build();
+
+IEnvironment environment = AmqpEnvironment.Create(settings);
+IConnection connection = await environment.CreateConnectionAsync();
+
+// ---------- Opretter IdentityQueue ----------
+IManagement management = connection.Management();
+IQueueSpecification queue = management.Queue("IdentityQueue").Type(QueueType.QUORUM);
+await queue.DeclareAsync();
+
+//Binding til identity
+await management.Exchange("identity-events")
+    .Type(ExchangeType.TOPIC)
+    .DeclareAsync();
+
+await management.Binding()
+    .SourceExchange("identity-events")
+    .DestinationQueue("IdentityQueue")
+    .Key("identity.*")
+    .BindAsync();
 
 // ---------- Identity med MongoDB (brugere og roller har Guid som id) ----------
 builder.Services.AddIdentityMongoDbProvider<ApplicationUser, ApplicationRole, Guid>(identity =>
@@ -65,6 +93,10 @@ builder.Services.AddAuthorization();
 // ---------- Egne services ----------
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+
+//Rabbit services
+builder.Services.AddSingleton(connection);
+builder.Services.AddSingleton<IProducer, IdentityProducer>();
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
