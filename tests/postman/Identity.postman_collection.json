@@ -243,6 +243,15 @@
           "script": {
             "type": "text/javascript",
             "exec": [
+              ""
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
               "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
               "pm.test(\"Har rollen Member\", () => {",
               "    pm.expect(pm.response.json().roles).to.include(\"Member\");",
