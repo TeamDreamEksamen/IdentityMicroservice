@@ -21,6 +21,13 @@ jobs:
     env:
       # Overskriver appsettings.json via miljøvariabler (__ = kolon i .NET config)
       MongoDbSettings__ConnectionString: mongodb://localhost:27017/FitLifeIdentity
+      
+      #github secrets
+      JetSettings_Key: ${{ secrets.JWT_KEY }}
+      SeedAdmin_Password: ${{ secrets.SEED_ADMIN_PASSWORD }}
+      
+      #.NET miljø
+      ASPNETCORE_ENVIRONMENT: Development
 
     steps:
       - name: 1. Hent koden fra GitHub

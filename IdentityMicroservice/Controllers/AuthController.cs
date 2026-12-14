@@ -55,6 +55,7 @@ public class AuthController : ControllerBase
         return Ok(new
         {
             id = User.FindFirst("sub")?.Value,
+            medlemId = User.FindFirst("MedlemId")?.Value,
             name = User.FindFirst("name")?.Value,
             roles = User.FindAll("role").Select(c => c.Value)
         });

@@ -21,17 +21,28 @@ public class AuthService : IAuthService
     public async Task<AuthResult> RegisterAsync(RegisterDto dto)
     {
         if (await _userManager.FindByEmailAsync(dto.Email) is not null)
-            return AuthResult.Fejl(AuthStatus.EmailFindesAllerede, "Der findes allerede en bruger med den email");
+            return AuthResult.Fejl(AuthStatus.EmailFindesAllerede, "Der findes allerede en bruger med denne email");
 
         var user = NyBruger(dto.FullName, dto.Email);
+        
+        //generer MedlemId ved registrering
+        user.MedlemId = Guid.NewGuid();
+        
         var result = await _userManager.CreateAsync(user, dto.Password);
+        
         if (!result.Succeeded)
             return AuthResult.Fejl(AuthStatus.UgyldigInput, result.Errors.Select(e => e.Description));
 
-        await _userManager.AddToRoleAsync(user, Roles.Member);
+        var roleResult = await _userManager.AddToRoleAsync(user, Roles.Member);
+
+        if (!roleResult.Succeeded)
+            return AuthResult.Fejl(
+                AuthStatus.UgyldigInput, roleResult.Errors.Select(e => e.Description));
 
         var roles = await _userManager.GetRolesAsync(user);
-        return AuthResult.MedToken(_tokenService.CreateToken(user, roles));
+
+        return AuthResult.MedToken(
+            _tokenService.CreateToken(user, roles));
     }
 
     // Samme besked uanset om emailen eller adgangskoden er forkert
@@ -40,9 +51,12 @@ public class AuthService : IAuthService
         var user = await _userManager.FindByEmailAsync(dto.Email);
 
         if (user is null || !await _userManager.CheckPasswordAsync(user, dto.Password))
+        { 
             return AuthResult.Fejl(AuthStatus.ForkertLogin, "Forkert email eller adgangskode");
+        }
 
         var roles = await _userManager.GetRolesAsync(user);
+        
         return AuthResult.MedToken(_tokenService.CreateToken(user, roles));
     }
 
@@ -56,15 +70,22 @@ public class AuthService : IAuthService
             return AuthResult.Fejl(AuthStatus.EmailFindesAllerede, "Der findes allerede en bruger med den email");
 
         var user = NyBruger(dto.FullName, dto.Email);
+        
+        //trainer og admin får ikke MedlemId
         var result = await _userManager.CreateAsync(user, dto.Password);
+        
         if (!result.Succeeded)
             return AuthResult.Fejl(AuthStatus.UgyldigInput, result.Errors.Select(e => e.Description));
 
-        await _userManager.AddToRoleAsync(user, dto.Role);
+        var roleResult = await _userManager.AddToRoleAsync(user, dto.Role);
+
+        if (!roleResult.Succeeded)
+            return AuthResult.Fejl(AuthStatus.UgyldigInput, roleResult.Errors.Select(e => e.Description));
+
         return AuthResult.Oprettet(user.Id.ToString());
     }
 
-    // Hjælpemetode: laver en ny bruger (Id bliver et nyt Guid i ApplicationUser)
+    //opret ny bruger
     private static ApplicationUser NyBruger(string fullName, string email) => new()
     {
         UserName = email,
