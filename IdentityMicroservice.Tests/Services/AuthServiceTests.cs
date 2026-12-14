@@ -28,6 +28,8 @@ public class AuthServiceTests
         _tokenService
             .Setup(t => t.CreateToken(It.IsAny<ApplicationUser>(), It.IsAny<IList<string>>()))
             .Returns(new AuthResponseDto { Token = "test-token" });
+        
+        _producer = new Mock<IProducer>();
 
         _service = new AuthService(_userManager.Object, _tokenService.Object, _producer.Object);
     }
