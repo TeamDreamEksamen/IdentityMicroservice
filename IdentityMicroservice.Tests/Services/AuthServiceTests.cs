@@ -83,4 +83,24 @@ public class AuthServiceTests
         Assert.That(resultat.Status, Is.EqualTo(AuthStatus.UgyldigRolle));
         _userManager.Verify(u => u.CreateAsync(It.IsAny<ApplicationUser>(), It.IsAny<string>()), Times.Never);
     }
+    
+    [Test]
+    public async Task Register_TomtNavn_Afvises()
+    {
+        // Arrange: alt andet er gyldigt, så den eneste grund til afvisning er navnet
+        _userManager.Setup(u => u.FindByEmailAsync("tomtnavn@fitlife.dk")).ReturnsAsync((ApplicationUser?)null);
+        _userManager.Setup(u => u.CreateAsync(It.IsAny<ApplicationUser>(), "Test123!")).ReturnsAsync(IdentityResult.Success);
+        _userManager.Setup(u => u.AddToRoleAsync(It.IsAny<ApplicationUser>(), Roles.Member)).ReturnsAsync(IdentityResult.Success);
+        _userManager.Setup(u => u.GetRolesAsync(It.IsAny<ApplicationUser>())).ReturnsAsync(new List<string> { Roles.Member });
+
+        // Act: navnet består kun af mellemrum
+        var resultat = await _service.RegisterAsync(new RegisterDto
+        {
+            FullName = "   ", Email = "tomtnavn@fitlife.dk", Password = "Test123!"
+        });
+
+        // Assert: afvist, og brugeren bliver aldrig oprettet
+        Assert.That(resultat.Status, Is.EqualTo(AuthStatus.UgyldigInput));
+        _userManager.Verify(u => u.CreateAsync(It.IsAny<ApplicationUser>(), It.IsAny<string>()), Times.Never);
+    }
 }

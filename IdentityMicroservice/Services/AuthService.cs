@@ -25,6 +25,9 @@ public class AuthService : IAuthService
     // Alle kan registrere sig og bliver automatisk Member
     public async Task<AuthResult> RegisterAsync(RegisterDto dto)
     {
+        if (string.IsNullOrWhiteSpace(dto.FullName))
+            return AuthResult.Fejl(AuthStatus.UgyldigInput, "Navn skal udfyldes");
+        
         if (await _userManager.FindByEmailAsync(dto.Email) is not null)
             return AuthResult.Fejl(AuthStatus.EmailFindesAllerede, "Der findes allerede en bruger med denne email");
 
