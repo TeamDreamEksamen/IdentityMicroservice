@@ -1,5 +1,6 @@
 using IdentityMicroservice.DTOs;
 using IdentityMicroservice.Models;
+using IdentityMicroservice.RabbitMQ.Producer;
 using IdentityMicroservice.Services;
 using Microsoft.AspNetCore.Identity;
 using Moq;
@@ -13,6 +14,7 @@ public class AuthServiceTests
     private Mock<UserManager<ApplicationUser>> _userManager = null!;
     private Mock<ITokenService> _tokenService = null!;
     private AuthService _service = null!;
+    private Mock<IProducer> _producer;
 
     [SetUp]
     public void SetUp()
@@ -26,8 +28,10 @@ public class AuthServiceTests
         _tokenService
             .Setup(t => t.CreateToken(It.IsAny<ApplicationUser>(), It.IsAny<IList<string>>()))
             .Returns(new AuthResponseDto { Token = "test-token" });
+        
+        _producer = new Mock<IProducer>();
 
-        _service = new AuthService(_userManager.Object, _tokenService.Object);
+        _service = new AuthService(_userManager.Object, _tokenService.Object, _producer.Object);
     }
 
     [Test]
@@ -77,6 +81,26 @@ public class AuthServiceTests
 
         // Assert: afvist, og der bliver ikke oprettet nogen bruger
         Assert.That(resultat.Status, Is.EqualTo(AuthStatus.UgyldigRolle));
+        _userManager.Verify(u => u.CreateAsync(It.IsAny<ApplicationUser>(), It.IsAny<string>()), Times.Never);
+    }
+    
+    [Test]
+    public async Task Register_TomtNavn_Afvises()
+    {
+        // Arrange: alt andet er gyldigt, så den eneste grund til afvisning er navnet
+        _userManager.Setup(u => u.FindByEmailAsync("tomtnavn@fitlife.dk")).ReturnsAsync((ApplicationUser?)null);
+        _userManager.Setup(u => u.CreateAsync(It.IsAny<ApplicationUser>(), "Test123!")).ReturnsAsync(IdentityResult.Success);
+        _userManager.Setup(u => u.AddToRoleAsync(It.IsAny<ApplicationUser>(), Roles.Member)).ReturnsAsync(IdentityResult.Success);
+        _userManager.Setup(u => u.GetRolesAsync(It.IsAny<ApplicationUser>())).ReturnsAsync(new List<string> { Roles.Member });
+
+        // Act: navnet består kun af mellemrum
+        var resultat = await _service.RegisterAsync(new RegisterDto
+        {
+            FullName = "   ", Email = "tomtnavn@fitlife.dk", Password = "Test123!"
+        });
+
+        // Assert: afvist, og brugeren bliver aldrig oprettet
+        Assert.That(resultat.Status, Is.EqualTo(AuthStatus.UgyldigInput));
         _userManager.Verify(u => u.CreateAsync(It.IsAny<ApplicationUser>(), It.IsAny<string>()), Times.Never);
     }
 }
