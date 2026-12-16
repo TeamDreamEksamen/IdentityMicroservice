@@ -11,10 +11,17 @@ namespace IdentityMicroservice.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
+    private readonly  ILogger<AuthController> _logger;
 
-    public AuthController(IAuthService authService)
+    public AuthController(IAuthService authService,  ILogger<AuthController> logger)
     {
         _authService = authService;
+        _logger = logger;
+        
+        var hostName = System.Net.Dns.GetHostName();
+        var ips = System.Net.Dns.GetHostAddresses(hostName);
+        var ipAddr = ips.First().MapToIPv4().ToString();
+        _logger.LogInformation(1, $"IdentityMicroService svarer fra: {ipAddr}");
     }
 
     // POST auth/register
@@ -23,6 +30,7 @@ public class AuthController : ControllerBase
     public async Task<ActionResult<AuthResponseDto>> Register(RegisterDto dto)
     {
         var resultat = await _authService.RegisterAsync(dto);
+        _logger.LogInformation($"IdentityService har registreret: {dto.Email}");
         return resultat.Succeeded ? Ok(resultat.Response) : TilFejlSvar(resultat);
     }
 
@@ -32,6 +40,7 @@ public class AuthController : ControllerBase
     public async Task<ActionResult<AuthResponseDto>> Login(LoginDto dto)
     {
         var resultat = await _authService.LoginAsync(dto);
+        _logger.LogInformation($"IdentityService har logget: {dto.Email} ind.");
         return resultat.Succeeded ? Ok(resultat.Response) : TilFejlSvar(resultat);
     }
 
