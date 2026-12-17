@@ -62,8 +62,8 @@ try
         identity.Password.RequiredLength = 6;
     }, mongo =>
     {
-        mongo.ConnectionString = builder.Configuration["MongoDbSettings:ConnectionString"]
-                                 ?? throw new InvalidOperationException("MongoDbSettings:ConnectionString mangler");
+        mongo.ConnectionString = builder.Configuration["MongoDb:ConnectionString"]
+                                 ?? throw new InvalidOperationException("MongoDb:ConnectionString mangler");
     });
 
 // ---------- JWT ----------
